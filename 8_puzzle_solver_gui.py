@@ -147,7 +147,7 @@ ALGORITHMS = [
 ALGORITHM_NAMES = {key: label for label, key, _ in ALGORITHMS}
 
 # Palettes. Dark: a slate page, slightly lighter cards, ivory tiles on a recessed tray. Light: a pale
-# page, white cards, white tiles on a grey tray. In both, tiles already in their goal position are
+# page, white cards, white tiles on a gray tray. In both, tiles already in their goal position are
 # tinted green and indigo marks the selection, the progress and the main actions.
 DARK = {
     "bg": "#0F172A", "card": "#1E293B", "border": "#334155", "hover": "#273449", "selected": "#273449",
