@@ -13,6 +13,7 @@ theme.
 import importlib.util
 import os
 import random
+import re
 import subprocess
 import sys
 import threading
@@ -172,8 +173,39 @@ LIGHT = {
 P = dict(DARK)  # the palette in use
 
 
+def _linux_prefers_dark():
+    """The light or dark setting of a Linux desktop, or None when it gives none. First the setting that the
+    desktop shares with all programs through the XDG desktop portal (GNOME, KDE, Cinnamon and others): 1 prefers
+    dark, 2 light, 0 neither. Then GNOME's color scheme, and the theme of GNOME or Cinnamon, dark when its name
+    says so, as Mint-Y-Dark-Aqua or Adwaita-dark."""
+    try:
+        out = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Desktop",
+                              "--object-path", "/org/freedesktop/portal/desktop",
+                              "--method", "org.freedesktop.portal.Settings.Read",
+                              "org.freedesktop.appearance", "color-scheme"],
+                             capture_output=True, text=True, timeout=2)
+        scheme = re.search(r"uint32 (\d+)", out.stdout)
+        if out.returncode == 0 and scheme and scheme.group(1) in ("1", "2"):
+            return scheme.group(1) == "1"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    answered = False
+    for schema, key in (("org.gnome.desktop.interface", "color-scheme"),
+                        ("org.gnome.desktop.interface", "gtk-theme"),
+                        ("org.cinnamon.desktop.interface", "gtk-theme")):
+        try:
+            out = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True, timeout=2)
+        except (OSError, subprocess.SubprocessError):
+            break
+        if out.returncode == 0:
+            answered = True
+            if "dark" in out.stdout.lower():
+                return True
+    return False if answered else None
+
+
 def _system_prefers_dark():
-    """The light or dark setting of the system (Windows, macOS, GNOME); dark when it cannot be read."""
+    """The light or dark setting of the system (Windows, macOS, Linux desktops); dark when it cannot be read."""
     try:
         if sys.platform == "win32":
             import winreg
@@ -184,10 +216,9 @@ def _system_prefers_dark():
             out = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"],
                                  capture_output=True, text=True, timeout=2)
             return "dark" in out.stdout.lower()
-        out = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
-                             capture_output=True, text=True, timeout=2)
-        if out.returncode == 0:
-            return "dark" in out.stdout.lower()
+        dark = _linux_prefers_dark()
+        if dark is not None:
+            return dark
     except Exception:
         pass
     return True
